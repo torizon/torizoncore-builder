@@ -70,7 +70,7 @@ build-magma-docker:
         --place "$PLACE")
     - echo "TEZI_URL=$TEZI_URL"
     - echo "IMAGE_URL=$IMAGE_URL"
-    - magma-client -p "$PLACE" flash --tezi-url "$TEZI_URL" --image-url "$IMAGE_URL"
+    - magma-client -p "$PLACE" flash --tezi "$TEZI_URL" --image "$IMAGE_URL"
         --tos-password "$DEVICE_PASSWORD" --device-info-file device_information --no-progress
     - ./run_all.sh --device --device-info device_information --machine $TCB_MACHINE --report
         --tcb-tags requires-device
