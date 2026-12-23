@@ -949,3 +949,53 @@ print('ok')
     run test "${FOUND_KEY_NAME}" == "${KERNEL_KEY_NAME}"
     assert_success
 }
+
+@test "secboot sign-kernel: sign a kernel FIT with a device tree added by dt apply" {
+    requires-supported-kernel-signing-machine
+    requires-signed-image
+
+    torizoncore-builder images --remove-storage unpack "${DEFAULT_SIGNED_TEZI_IMAGE}"
+
+    # 'dt apply' creates the new configuration by copying an existing one; keep the default
+    # configuration of the original kernel to compare the signing policy with.
+    local orig_vmlinuz='/storage/sysroot/ostree/deploy/torizon/deploy/*/usr/lib/modules/*/vmlinuz'
+    run torizoncore-builder-shell "fdtget ${orig_vmlinuz} /configurations default"
+    assert_success
+    local orig_conf="${output}"
+
+    local exp_dtb_name="small-nodev.dtb"
+    run torizoncore-builder dt apply "${SAMPLES_DIR}/dts/small-nodev.dts"
+    assert_success
+
+    run torizoncore-builder secboot sign-kernel \
+        --kernel-key-dir "${KERNEL_KEY_DIR}" \
+        --kernel-key "name=${KERNEL_KEY_NAME};algo=${KERNEL_KEY_ALGO}"
+    assert_success
+    assert_output --partial 'Kernel FIT image signed successfully'
+
+    local vmlinuz='/storage/kernel/usr/lib/modules/*/vmlinuz'
+    run torizoncore-builder-shell "fdtget -l ${vmlinuz} /configurations | grep -F '${exp_dtb_name}'"
+    assert_success
+    local new_conf="${output}"
+
+    echo "Checking the new configuration keeps the signing policy of the original one."
+    local prop
+    for prop in sign-images padding; do
+        run torizoncore-builder-shell \
+            "fdtget -ts ${vmlinuz} /configurations/${orig_conf}/signature-1 ${prop}"
+        assert_success
+        local exp_value="${output}"
+        run torizoncore-builder-shell \
+            "fdtget -ts ${vmlinuz} /configurations/${new_conf}/signature-1 ${prop}"
+        assert_success
+        assert_output "${exp_value}"
+    done
+
+    echo "Checking the signature of the new (default) configuration as U-Boot would."
+    run torizoncore-builder-shell "set -e
+        printf '/dts-v1/; / { };' | dtc -I dts -O dtb -p 4096 -o /tmp/kernel-pubkey.dtb
+        /u-boot/tools/fdt_add_pubkey -a '${KERNEL_KEY_ALGO}' -k '${KERNEL_KEY_DIR}' \
+            -n '${KERNEL_KEY_NAME}' -r conf /tmp/kernel-pubkey.dtb
+        /u-boot/tools/fit_check_sign -f ${vmlinuz} -k /tmp/kernel-pubkey.dtb"
+    assert_success
+}

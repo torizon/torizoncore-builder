@@ -29,11 +29,10 @@ RAMDISK_IMAGE_DATA_PROP = "data"
 UBOOT_TOOLS_DIR = "/u-boot/tools"
 MKIMAGE_DTC_OPT = "-I dts -O dtb -p 2000"
 
+# Outputs of the last signing only; the signing inputs (sign-images, padding, ...) must be kept.
 SIGNATURE_PROPS_TO_DELETE = [
     "hashed-nodes",
     "hashed-strings",
-    "padding",
-    "sign-images",
     "signer-name",
     "signer-version",
     "timestamp",
